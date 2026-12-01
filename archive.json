@@ -1,6 +1,6 @@
 {
   "magic": "E!vIA5L86J2I",
-  "timestamp": "2026-11-22T00:00:36.295460+00:00",
+  "timestamp": "2026-12-01T00:00:37.757428+00:00",
   "repo": "oauth-wg/draft-ietf-oauth-client-id-metadata-document",
   "labels": [
     {
@@ -3879,7 +3879,7 @@
       "labels": [],
       "body": "-03 \u00a76.2 says:\n\n> The authorization server SHOULD enforce a maximum effective cache duration regardless of the cache directives in the response. The authorization server SHOULD also enforce a minimum effective cache duration when none is otherwise indicated.\n\nThe two bounds are asymmetric. The maximum applies regardless of what the document says; the minimum applies only when the document says nothing. A document that says `Cache-Control: no-store`, `no-cache` or `max-age=0` is therefore outside the minimum, and the text as written has the AS fetch it on every authorization request. That is the case the side channel in \u00a711.1 (fetch frequency reveals usage) and the reflection concern in #112 care about most, and a client can select it with one header.\n\nWhat we do: clamp the effective duration to [60 s, 3600 s] whatever the headers say; `no-store` and `no-cache` get the floor, a missing directive gets 600 s. #104/#105 added the \"regardless\" language for the maximum; this asks for the same for the minimum, i.e.\n\n> The authorization server SHOULD enforce a minimum effective cache duration regardless of the cache directives in the response, including `no-store` and `no-cache`.\n\nWhether to recommend a value is the open question Emelia raised. Our 60 s is arbitrary; one authorization flow rarely needs two fetches inside a minute, and \u00a76.1 already keeps the cached copy through transient failures. A non-normative \"for example, one minute\" would be enough. (Related: at IETF 127 Breno asked for a MUST against caching forever on the maximum side; same section, opposite bound.)\n",
       "createdAt": "2026-11-20T22:45:15Z",
-      "updatedAt": "2026-11-20T23:44:57Z",
+      "updatedAt": "2026-11-29T21:59:18Z",
       "closedAt": null,
       "comments": [
         {
@@ -3888,8 +3888,31 @@
           "body": "For:\n> Related: at IETF 127 Breno asked for a MUST against caching forever on the maximum side; same section, opposite bound.\nIsn't the existing text already enforcing a maximum that isn't infinity (forever)?\n\nI would be okay with changing the text to have:\n> The authorization server SHOULD enforce a minimum effective cache duration regardless of the cache directives in the response, including no-store and no-cache, the RECOMMENDED minimum effective cache duration is one minute.\n\nAs to add in the recommended minimum.",
           "createdAt": "2026-11-20T23:44:57Z",
           "updatedAt": "2026-11-20T23:44:57Z"
+        },
+        {
+          "author": "minitru",
+          "authorAssociation": "NONE",
+          "body": "Apologies for the delay in replying.\n\nYes, the maximum is already bounded; the aside was only that Breno's ask was about its strength (SHOULD today), and\nit is not part of this issue. Sorry for the noise.\n\nYour text is what I was asking for:\n\n> The authorization server SHOULD enforce a minimum effective cache duration regardless of the cache directives in\n> the response, including no-store and no-cache, the RECOMMENDED minimum effective cache duration is one minute.\n\nOne minute matches what we run. I can send that sentence as a PR against \u00a76.2 if that saves you the edit.\n\n",
+          "createdAt": "2026-11-29T21:58:53Z",
+          "updatedAt": "2026-11-29T21:59:18Z"
         }
       ]
+    },
+    {
+      "number": 136,
+      "id": "I_kwDOL_Xevs8AAAABjnCRhw",
+      "title": "Fetch mechanics: connect to the address that was checked, bound the fetch time, and say both as SHOULDs",
+      "url": "https://github.com/oauth-wg/draft-ietf-oauth-client-id-metadata-document/issues/136",
+      "state": "OPEN",
+      "author": "minitru",
+      "authorAssociation": "NONE",
+      "assignees": [],
+      "labels": [],
+      "body": "Apologies for the delay on this, @gbshankar. Opened at your request, so that PR 132 can stay about who may trigger a fetch and what to check first. This\nis the implementer data from [my comment there](https://github.com/oauth-wg/draft-ietf-oauth-client-id-metadata-document/pull/132#issuecomment-7052462586),\nfrom an authorization server that fetches these documents for MCP clients and a native app.\n\n**1. Connect to the address that was checked.** \u00a710.7 says the AS MUST NOT fetch a URL that resolves to a\nspecial-use address. A check that looks the name up, passes it, and then hands the URL to an HTTP client that looks\nthe name up again is two lookups. An attacker's authoritative DNS can answer public to the first and loopback to the\nsecond (DNS rebinding), and the check passes while the fetch lands inside. Suggested text for \u00a710.7:\n\n> The authorization server SHOULD connect to an IP address that passed this check, rather than resolving the\n> hostname a second time when making the request. TLS certificate validation is still done against the hostname.\n\nWe do this by pinning the HTTP client's resolver to the checked address.\n\n**2. Bound the time as well as the bytes.** \u00a710.11 limits what is read, not how long the AS waits. A host that\naccepts the connection and never answers holds a worker per authorization request for the platform's default\ntimeout, and every attempt is an unauthenticated request. Suggested text beside \u00a710.11:\n\n> Authorization servers SHOULD also limit the total time spent fetching a Client ID Metadata Document.\n\nWe use 5 seconds for the whole fetch, one request per connection, no redirects.\n\n**3. Say them in the draft.** Address pinning, a time limit and a byte limit are things fetching code carries by\ndefault once a specification names them. An implementer working from a library's README will not open the OWASP\nreference. That is the reason to state 1 and 2 as SHOULDs here.\n\n**A data point on the \u00a710.11 size.** We read up to 64 KiB, well above the recommended 5 KB. A document with an\ninline `jwks` is the case that kept us from going lower. If 5 KB stays, a note that an inline `jwks` counts against\nit would help implementers pick a limit.\n\nI can send a PR for 1 and 2 if the editors want one.\n",
+      "createdAt": "2026-11-29T21:58:54Z",
+      "updatedAt": "2026-11-29T21:59:19Z",
+      "closedAt": null,
+      "comments": []
     }
   ],
   "pulls": [
