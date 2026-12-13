@@ -1,6 +1,6 @@
 {
   "magic": "E!vIA5L86J2I",
-  "timestamp": "2026-12-01T00:00:37.757428+00:00",
+  "timestamp": "2026-12-13T00:00:33.344768+00:00",
   "repo": "oauth-wg/draft-ietf-oauth-client-id-metadata-document",
   "labels": [
     {
@@ -3911,6 +3911,46 @@
       "body": "Apologies for the delay on this, @gbshankar. Opened at your request, so that PR 132 can stay about who may trigger a fetch and what to check first. This\nis the implementer data from [my comment there](https://github.com/oauth-wg/draft-ietf-oauth-client-id-metadata-document/pull/132#issuecomment-7052462586),\nfrom an authorization server that fetches these documents for MCP clients and a native app.\n\n**1. Connect to the address that was checked.** \u00a710.7 says the AS MUST NOT fetch a URL that resolves to a\nspecial-use address. A check that looks the name up, passes it, and then hands the URL to an HTTP client that looks\nthe name up again is two lookups. An attacker's authoritative DNS can answer public to the first and loopback to the\nsecond (DNS rebinding), and the check passes while the fetch lands inside. Suggested text for \u00a710.7:\n\n> The authorization server SHOULD connect to an IP address that passed this check, rather than resolving the\n> hostname a second time when making the request. TLS certificate validation is still done against the hostname.\n\nWe do this by pinning the HTTP client's resolver to the checked address.\n\n**2. Bound the time as well as the bytes.** \u00a710.11 limits what is read, not how long the AS waits. A host that\naccepts the connection and never answers holds a worker per authorization request for the platform's default\ntimeout, and every attempt is an unauthenticated request. Suggested text beside \u00a710.11:\n\n> Authorization servers SHOULD also limit the total time spent fetching a Client ID Metadata Document.\n\nWe use 5 seconds for the whole fetch, one request per connection, no redirects.\n\n**3. Say them in the draft.** Address pinning, a time limit and a byte limit are things fetching code carries by\ndefault once a specification names them. An implementer working from a library's README will not open the OWASP\nreference. That is the reason to state 1 and 2 as SHOULDs here.\n\n**A data point on the \u00a710.11 size.** We read up to 64 KiB, well above the recommended 5 KB. A document with an\ninline `jwks` is the case that kept us from going lower. If 5 KB stays, a note that an inline `jwks` counts against\nit would help implementers pick a limit.\n\nI can send a PR for 1 and 2 if the editors want one.\n",
       "createdAt": "2026-11-29T21:58:54Z",
       "updatedAt": "2026-11-29T21:59:19Z",
+      "closedAt": null,
+      "comments": []
+    },
+    {
+      "number": 137,
+      "id": "I_kwDOL_Xevs8AAAABn5N9hQ",
+      "title": "Add guidance for `logo_uri`: accepted file types, SVG, fallback",
+      "url": "https://github.com/oauth-wg/draft-ietf-oauth-client-id-metadata-document/issues/137",
+      "state": "OPEN",
+      "author": "mediaformat",
+      "authorAssociation": "NONE",
+      "assignees": [],
+      "labels": [],
+      "body": "The current (v3) text, says that servers MUST ensure that `logo_uri` file is an image.\n\n> Before displaying the file, the authorization server MUST verify that the file contents are a valid image, and that the image satisfies the authorization server's content security policy.\n\nIn most cases client developers will want to link to the highest lossless resolution file, which usually implies an SVG.\n\nI haven't seen any explicit discussion about this, but propose that it should be discussed and communicated explicitly.\n\nAs a client developer what I would want to avoid is a situation where different authorization servers will display the `logo_uri` but only for certain file types (excluding svg, webp, avif or other modern lossless format).\n\nSuch a situation would lead to much uncertainty, needless experimentation, and frustration among client developers wondering why the client authorization screen does NOT displays their logo but displays another apps logo correctly on some servers but not on others. \n\nI also wonder if there should be a `logo_uri_fallback` to jpg, allowing authorization servers some leeway with accepted image types.\n\nFinally, if SVG is allowed, the text should mention that if the server will display the file it MUST also sanitize said file. ",
+      "createdAt": "2026-12-12T22:43:46Z",
+      "updatedAt": "2026-12-12T23:13:29Z",
+      "closedAt": null,
+      "comments": [
+        {
+          "author": "ThisIsMissEm",
+          "authorAssociation": "CONTRIBUTOR",
+          "body": "This is an interesting question, keep in mind we're not restricting what can go in the response to the request for a `logo_uri` other than saying it must be an image and served from a URL trusted by the authorization server, and that they may impose their own security policies with regards to this property.\n\nLast I checked SVG files are considered images. However they're also considered markup so obviously those have some safety concerns. I think it's up to individual authorization servers to determine what file types are suitable for their security needs. Either way you should probably be transcoding those files into some format that is safe to display on your authorization pages. You probably don't want the SVG as raw data in your authorization page because you don't want the security risks of scripts or something inside the SVG exploiting your authorization server.\n\nAs for a `logo_uri_fallback` an authorization server could already request the `logo_uri` with their preferred content types via a HTTP Accept header. Adding such a property would require an additional registration in the IANA OAuth Dynamic Client Registration Metadata registry, and I think it's outside the scope of this Internet Draft.\n\nThe \"authorization server will have its own policies about fetching & using logo_uri\" has, as far as I know, always been standard practice in deployment of Dynamic Client Registration and in statically pre-registered clients.",
+          "createdAt": "2026-12-12T23:10:55Z",
+          "updatedAt": "2026-12-12T23:13:29Z"
+        }
+      ]
+    },
+    {
+      "number": 138,
+      "id": "I_kwDOL_Xevs8AAAABn5yC9Q",
+      "title": "Guidance on homograph attacks through client_id hostnames",
+      "url": "https://github.com/oauth-wg/draft-ietf-oauth-client-id-metadata-document/issues/138",
+      "state": "OPEN",
+      "author": "ThisIsMissEm",
+      "authorAssociation": "CONTRIBUTOR",
+      "assignees": [],
+      "labels": [],
+      "body": "Section 10.6 (OAuth Phishing Attacks) says the authorization server should display the host name of the client ID on the authorization interface, so users can tell which application they're authorizing. For many authorization servers, that host name is the only thing shown to the user, since logos and client names are asserted by the client and are hard to moderate.\n\nHowever, displaying the host name on its own doesn't protect against lookalike domains. An internationalized domain name can mix scripts or use confusable characters (e.g. Cyrillic \"\u0430\" in place of Latin \"a\") to impersonate a well-known client's domain while looking identical to the end-user.\n\nWeb browsers already handle this in the address bar, using the mixed-script and confusable detection from [Unicode Technical Standard #39](https://www.unicode.org/reports/tr39/) (Unicode Security Mechanisms) and showing the A-label (Punycode) form when a domain looks suspicious.\n\nShould we reference [UTS #39](https://www.unicode.org/reports/tr39/) in Section 10.6? Something along these lines:\n\n> When displaying the host name of the client ID, the authorization server SHOULD display it in a form that makes lookalike domains apparent to the end-user. For internationalized domain names, the authorization server can apply the mixed-script and confusable detection described in [UTS39], and display the A-label form of the host name when those checks indicate a potential lookalike domain, as web browsers commonly do.\n\nThis would be informative guidance rather than a new requirement on which checks to run, since the right policy will vary between authorization servers.",
+      "createdAt": "2026-12-12T23:37:57Z",
+      "updatedAt": "2026-12-12T23:38:45Z",
       "closedAt": null,
       "comments": []
     }
