@@ -1,6 +1,6 @@
 {
   "magic": "E!vIA5L86J2I",
-  "timestamp": "2026-12-15T00:00:34.335677+00:00",
+  "timestamp": "2026-12-22T00:00:35.985003+00:00",
   "repo": "oauth-wg/draft-ietf-oauth-client-id-metadata-document",
   "labels": [
     {
@@ -3965,9 +3965,17 @@
       "labels": [],
       "body": "Section 10.6 (OAuth Phishing Attacks) says the authorization server should display the host name of the client ID on the authorization interface, so users can tell which application they're authorizing. For many authorization servers, that host name is the only thing shown to the user, since logos and client names are asserted by the client and are hard to moderate.\n\nHowever, displaying the host name on its own doesn't protect against lookalike domains. An internationalized domain name can mix scripts or use confusable characters (e.g. Cyrillic \"\u0430\" in place of Latin \"a\") to impersonate a well-known client's domain while looking identical to the end-user.\n\nWeb browsers already handle this in the address bar, using the mixed-script and confusable detection from [Unicode Technical Standard #39](https://www.unicode.org/reports/tr39/) (Unicode Security Mechanisms) and showing the A-label (Punycode) form when a domain looks suspicious.\n\nShould we reference [UTS #39](https://www.unicode.org/reports/tr39/) in Section 10.6? Something along these lines:\n\n> When displaying the host name of the client ID, the authorization server SHOULD display it in a form that makes lookalike domains apparent to the end-user. For internationalized domain names, the authorization server can apply the mixed-script and confusable detection described in [UTS39], and display the A-label form of the host name when those checks indicate a potential lookalike domain, as web browsers commonly do.\n\nThis would be informative guidance rather than a new requirement on which checks to run, since the right policy will vary between authorization servers.",
       "createdAt": "2026-12-12T23:37:57Z",
-      "updatedAt": "2026-12-12T23:38:45Z",
+      "updatedAt": "2026-12-20T03:46:24Z",
       "closedAt": null,
-      "comments": []
+      "comments": [
+        {
+          "author": "sdesen",
+          "authorAssociation": "NONE",
+          "body": "Devils advocate to the guidance vs requirement: would it be appropriate to say that if an A-label exists, it MUST be shown? \n\nThis could become problematic for other emerging specs like poppy where domain trust based on hostname is crucial....\n\nfor example `ex\u0430mple-mart.com` vs `example-mart.com`\n\nit causes obvious friction for internationalizing. ",
+          "createdAt": "2026-12-20T03:45:11Z",
+          "updatedAt": "2026-12-20T03:46:24Z"
+        }
+      ]
     }
   ],
   "pulls": [
