@@ -1,6 +1,6 @@
 {
   "magic": "E!vIA5L86J2I",
-  "timestamp": "2026-12-22T00:00:35.985003+00:00",
+  "timestamp": "2026-12-29T00:00:44.096873+00:00",
   "repo": "oauth-wg/draft-ietf-oauth-client-id-metadata-document",
   "labels": [
     {
@@ -2295,7 +2295,7 @@
       "labels": [],
       "body": "https://mailarchive.ietf.org/arch/msg/oauth/VZnfgpw1bLbgyQZ6HonqYb3O2TE/\n\n> While the Client ID Metadata Document is intended to enable authorization servers to obtain client metadata, it occurred to me that client developers might be tempted to use their own CIMD as local configuration.\n\n> I think it would be worthwhile to add a paragraph to the Security Considerations section to discourage that use. A client that relies on the redirect_uris from its own CIMD could cause authorization servers to send an authorization code to an attacker-controlled endpoint if the CIMD is ever compromised, even if the authorization server performs exact redirect URI matching. The use of PKCE may reduce the impact of authorization code disclosure, but it does not eliminate the need to protect redirect handling and related metadata.\n",
       "createdAt": "2026-03-27T17:50:16Z",
-      "updatedAt": "2026-03-27T18:46:08Z",
+      "updatedAt": "2026-12-28T20:39:58Z",
       "closedAt": null,
       "comments": [
         {
@@ -2311,6 +2311,13 @@
           "body": "However, a client _may_ fetch a remote CIMD document, to verify the values passed to the `authorize()` call to kick off the OAuth flow are indeed actually valid parameters according to the CIMD.",
           "createdAt": "2026-03-27T18:46:08Z",
           "updatedAt": "2026-03-27T18:46:08Z"
+        },
+        {
+          "author": "sdesen",
+          "authorAssociation": "NONE",
+          "body": "I think this is a good anti pattern to call out. I think it\u2019s a bad pattern for software in general, but given the agentic relevance of CIMD and varied possible use cases  it would be helpful to state that the source of truth for client configuration is the clients server. it advertises that onto the CIMD endpoint and not the other way around. ",
+          "createdAt": "2026-12-28T20:39:58Z",
+          "updatedAt": "2026-12-28T20:39:58Z"
         }
       ]
     },
