@@ -41,6 +41,7 @@ normative:
   RFC8414:
   RFC8725:
   RFC9110:
+  RFC9126:
   RFC9207:
   RFC9700:
   OpenID.RPMetadataChoices:
@@ -411,10 +412,27 @@ This means the client may either be a public client or confidential client, depe
 Authorization servers SHOULD automatically fetch the Client ID Metadata
 Document at the Client Identifier URL to retrieve the client metadata.
 
-The Authorization Server MUST filter the `grant_types` and `response_types` array-valued
-fields and find the intersection of what the Client ID Metadata Document
-declares and what the Authorization Servers supports. If the intersection of either of these
-two properties is empty, the Authorization Server MUST reject the request with `invalid_client`.
+The Authorization Server MUST apply the default values defined in {{RFC7591}}
+for omitted `grant_types` and `response_types` fields, and filter each array to
+the intersection of the client's values and the values supported by the
+Authorization Server. If the resulting `grant_types` array is empty, the
+Authorization Server MUST reject the request with `invalid_client`.
+
+An empty `response_types` array indicates that the client has no response type
+available for use at this Authorization Server. The Authorization Server MUST
+NOT reject a token endpoint request solely because this array is empty. For
+example, the `client_credentials` grant has no corresponding response type
+({{Section 2.1 of RFC7591}}).
+
+When processing an authorization request, including a pushed authorization
+request ({{RFC9126}}), the Authorization Server MUST validate the requested
+`response_type` against the client's filtered `response_types` and the response
+types supported by the Authorization Server, using the error handling defined
+for the applicable endpoint. An omitted `response_types` field defaults to
+`["code"]`; an explicitly empty array does not acquire that default.
+
+These rules do not replace validation of the requested grant type, client
+authentication, or the grant itself.
 
 The Authorization Server SHOULD
 send an `Accept` header of `application/json` as described in {{Section 12.5.1 of RFC9110}}
