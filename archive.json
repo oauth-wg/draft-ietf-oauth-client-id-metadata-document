@@ -1,6 +1,6 @@
 {
   "magic": "E!vIA5L86J2I",
-  "timestamp": "2026-12-29T00:00:44.096873+00:00",
+  "timestamp": "2026-12-31T00:00:37.233263+00:00",
   "repo": "oauth-wg/draft-ietf-oauth-client-id-metadata-document",
   "labels": [
     {
@@ -3870,9 +3870,17 @@
       "labels": [],
       "body": "A client's document declares `\"grant_types\": [\"client_credentials\"]` and `\"response_types\": []`, stating that it uses no authorization-endpoint response type. The table in [RFC 7591 Section 2.1](https://www.rfc-editor.org/rfc/rfc7591#section-2.1) shows no corresponding response type for that grant. The authorization server supports the grant and the client's authentication method. [Section 6](https://www.ietf.org/archive/id/draft-ietf-oauth-client-id-metadata-document-03.html#section-6) of draft -03 still requires it to reject the token request, because it intersects both `grant_types` and `response_types` with what the server supports: \"If the intersection of either of these two properties is empty, the Authorization Server MUST reject the request with `invalid_client`.\"\n\nThe same happens whenever the response types share no value, such as when a client that declares `code`, or omits the member (which [RFC 7591 Section 2](https://www.rfc-editor.org/rfc/rfc7591#section-2) defaults to `code`), uses a token-endpoint grant at an authorization server without an authorization endpoint. [RFC 8414 Section 2](https://www.rfc-editor.org/rfc/rfc8414#section-2) allows such servers: `authorization_endpoint` is \"REQUIRED unless no grant types are supported that use the authorization endpoint\".\n\n[Section 4.2](https://www.ietf.org/archive/id/draft-ietf-oauth-client-id-metadata-document-03.html#section-4.2) names the client credentials grant and token exchange as in scope, and says client metadata discovery applies \"regardless of which grant type is used\".\n\nOptions:\n\n1. **Limit where the check applies.** Apply the `response_types` intersection requirement when processing authorization requests, including pushed authorization requests. An empty intersection does not, by itself, invalidate a token-endpoint request. Validation of the requested grant type, client authentication, and the grant itself still applies.\n2. **Validate the requested response type instead.** Remove rejection based solely on an empty `response_types` intersection. For authorization requests, including pushed authorization requests ([RFC 9126 Section 2.1](https://www.rfc-editor.org/rfc/rfc9126#section-2.1)), validate the requested `response_type` against both the client's effective metadata, where an absent member means `code` and an empty one means none, and the server's supported response types. Use the applicable OAuth and PAR error rules. Validation of grant types, client authentication, and grants remains unchanged. Sharing some response type does not show that the requested one is allowed, so this also covers cases option 1 does not.\n\nFollow-up to #71 and PR #129.\n",
       "createdAt": "2026-11-08T05:46:36Z",
-      "updatedAt": "2026-11-08T05:46:36Z",
+      "updatedAt": "2026-12-30T01:22:37Z",
       "closedAt": null,
-      "comments": []
+      "comments": [
+        {
+          "author": "ojusave",
+          "authorAssociation": "NONE",
+          "body": "I checked this against `oidc-provider` 9.16.4's actual metadata schema. With `grant_types: [\"client_credentials\"]` and `response_types: []`, the ordinary metadata path accepts the configuration, while CIMD mode rejects it with:\n\n```text\ninvalid_client_metadata\nresponse_types has no values supported by this authorization server\n```\n\nThe same response-type rejection occurs when the client and server share `client_credentials` but have disjoint browser response types, and when `response_types` is omitted against a server configured with no response types. The relevant implementation is the CIMD branch in [`client_schema.js`](https://github.com/panva/node-oidc-provider/blob/v9.16.4/lib/helpers/client_schema.js), which filters each array and rejects an empty result.\n\nTen isolated schema checks passed, including controls for shared response types, unsupported grants, and unsupported authentication metadata. [Reproducible tests, locked dependencies, and results](https://gist.github.com/ojusave/5332b4da0245c4111684c375217de0a1).\n\nThis tests metadata validation directly, not remote discovery or a complete token request. The schema error above is `invalid_client_metadata`; I have not tested its HTTP mapping to the draft's `invalid_client` error.\n\nI support option 2. [RFC 7591 section 2.1](https://www.rfc-editor.org/rfc/rfc7591.html#section-2.1) gives `client_credentials` no corresponding response type. An empty response intersection should therefore not independently reject a token endpoint request. Authorization and PAR requests still need validation of the **requested** response type, with omitted `response_types` defaulting to `[\"code\"]` and an explicit empty array remaining empty. Grant validation and client authentication remain required.\n",
+          "createdAt": "2026-12-30T01:22:36Z",
+          "updatedAt": "2026-12-30T01:22:36Z"
+        }
+      ]
     },
     {
       "number": 133,
@@ -9263,6 +9271,32 @@
       "headRepository": "gbshankar/draft-ietf-oauth-client-id-metadata-document",
       "headRefName": "cursor/cimd-port-must-not-12d3",
       "headRefOid": "83ba6a5406823ea309ff56935eb5d2497c52b347",
+      "closedAt": null,
+      "mergedAt": null,
+      "mergedBy": null,
+      "mergeCommit": null,
+      "comments": [],
+      "reviews": []
+    },
+    {
+      "number": 139,
+      "id": "PR_kwDOL_Xevs8AAAABbY0kaA",
+      "title": "Allow token endpoint grants without shared response types",
+      "url": "https://github.com/oauth-wg/draft-ietf-oauth-client-id-metadata-document/pull/139",
+      "state": "OPEN",
+      "author": "ojusave",
+      "authorAssociation": "NONE",
+      "assignees": [],
+      "labels": [],
+      "body": "The current discovery rule rejects a client when its response types have no overlap with the server's, even if both support `client_credentials`. RFC 7591 section 2.1 assigns no corresponding response type to that grant.\n\nThis change keeps the grant-type intersection requirement and prevents an empty response-type intersection from being the sole reason to reject a token endpoint request. It applies RFC 7591 defaults only to omitted fields, and requires validation of the actual requested response type on authorization and pushed authorization requests using the applicable endpoint error rules. Client authentication and grant validation remain required.\n\nFixes #131.\n\nValidation:\n\n- Ten isolated checks of `oidc-provider` 9.16.4's existing metadata behavior pass, including ordinary-metadata controls and unsupported-grant/authentication-metadata cases. These establish the current behavior; they are not tests of an implementation of this amendment.\n- [Test source, locked dependencies, results, and patch](https://gist.github.com/ojusave/5332b4da0245c4111684c375217de0a1).\n- Patch applies to upstream `50816b9f7c086170828dedcc82b4ad9af6a3029c`; `git diff --check` passes.\n\n- Full draft build passes with the repository Makefile: kramdown-rfc conversion plus xml2rfc text and HTML rendering.\n",
+      "createdAt": "2026-12-30T01:22:44Z",
+      "updatedAt": "2026-12-30T01:22:44Z",
+      "baseRepository": "oauth-wg/draft-ietf-oauth-client-id-metadata-document",
+      "baseRefName": "main",
+      "baseRefOid": "50816b9f7c086170828dedcc82b4ad9af6a3029c",
+      "headRepository": "ojusave/draft-ietf-oauth-client-id-metadata-document",
+      "headRefName": "fix/131-token-endpoint-response-types",
+      "headRefOid": "6257df27406f4dfa050d2061aef135ccdb816e2c",
       "closedAt": null,
       "mergedAt": null,
       "mergedBy": null,
